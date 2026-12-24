@@ -105,10 +105,10 @@ export interface ContractClient {
     closesAt: bigint;
   }): Promise<PreparedCall>;
   /**
-   * `leafHash` is the SHA-256 of this attendee's claim code — the leaf, never
+   * `leafHash` is the SHA-256 of this attendee's claim code, never
    * the code — and `proof` is the organizer's list of sibling hashes that
    * connects it to the event's `claim_root`, leaf level first. An empty proof
-   * is correct only for a one-attendee event, where the root *is* the leaf.
+   * is correct only for a one-attendee event, where the root *is* the leaf node.
    * See `eventbadges-contracts/docs/decisions/0003-per-attendee-claim-codes.md`.
    */
   prepareClaim(input: {

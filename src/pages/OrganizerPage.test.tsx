@@ -34,7 +34,13 @@ import {
 
 import { bytesToHex } from '../lib/claimCode';
 import { u64ToScVal } from '../lib/scval';
-import { foldProof, referenceLeaf, referenceProof, referenceRoot } from '../test/merkleReference';
+import {
+  foldProof,
+  referenceLeaf,
+  referenceLeafNode,
+  referenceProof,
+  referenceRoot,
+} from '../test/merkleReference';
 
 import { OrganizerPage } from './OrganizerPage';
 
@@ -145,13 +151,15 @@ describe('<OrganizerPage />', () => {
     expect(textOf(view.container)).toContain('Event #5 created');
 
     // One attendee by default: a ticket that is just the code, and that
-    // code's leaf is exactly the root the contract was given.
+    // code's leaf node is exactly the root the contract was given.
     const list = await view.findByRole('list', { name: 'Claim tickets' });
     const items = within(list).getAllByRole('listitem');
     expect(items).toHaveLength(1);
     const ticket = ticketText(items[0]);
     expect(ticket).toMatch(/^[0-9a-f]{64}$/);
-    expect(bytesToHex(client.preparedCreates[0].claimRoot)).toBe(referenceLeaf(ticket));
+    expect(bytesToHex(client.preparedCreates[0].claimRoot)).toBe(
+      referenceLeafNode(referenceLeaf(ticket)),
+    );
     expect(textOf(view.container)).toContain('Merkle root (on-chain):');
 
     // The manage id is prefilled and the event record loads.

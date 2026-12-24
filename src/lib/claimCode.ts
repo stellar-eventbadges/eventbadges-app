@@ -2,9 +2,10 @@
  * Claim codes: generated locally, shared out-of-band, and hashed on the
  * device that uses them.
  *
- * The contract stores a Merkle root over one `SHA-256(code)` leaf per attendee
+ * The contract stores a Merkle root over one leaf per attendee, built from
+ * `SHA-256(code)`
  * (`eventbadges-contracts/docs/decisions/0003-per-attendee-claim-codes.md`),
- * and `claim` takes one such leaf plus its proof rather than the code: the raw
+ * and `claim` takes that hash plus its proof rather than the code: the raw
  * secret stays on the organizer's machine and on the attendee's device, and
  * only hashes are published. The root is readable from `get_event` but is not
  * a bearer credential — leaves are not derivable from it — and a leaf is
@@ -96,7 +97,7 @@ export type ProofCheck =
  * attendee's leaf and the event's root, leaf level first — out of a pasted
  * string of 64-character hex hashes separated by spaces, commas or newlines.
  * An empty string is a valid proof, and the only one a one-attendee event
- * needs, because there the root *is* the leaf.
+ * needs, because there the root *is* the leaf node.
  */
 export function parseClaimProof(input: string): ProofCheck {
   const trimmed = input.trim();
@@ -168,7 +169,7 @@ export function checkClaimEntry(claimCode: string, claimProof: string): ClaimEnt
   const ticket = parseClaimTicket(claimCode);
   // A ticket brings its own proof; the separate field is for codes and
   // proofs shared apart. A bare code needs no proof only for a one-attendee
-  // event, where the root is the leaf.
+  // event, where the root is the leaf node.
   const ticketHasProof = ticket.ok && ticket.proofText !== '';
   const proof = parseClaimProof(ticketHasProof ? ticket.proofText : claimProof);
   // A malformed proof inside a pasted ticket belongs to the ticket field, the
