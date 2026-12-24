@@ -1,10 +1,12 @@
 /**
  * The Merkle tree the contract verifies: `hash_pair` in
- * `eventbadges-contracts/src/badges.rs`. Leaves are `SHA-256(code)`, one per
- * attendee; every pair is sorted **byte-wise** before hashing — compare the
- * bytes, not the hex strings as text — so a proof is an unordered list of
- * siblings; and an odd level is closed by hashing its last node with itself,
- * which keeps every proof `ceil(log2(leaves))` long.
+ * `eventbadges-contracts/src/badges.rs`. A claim presents a leaf hash,
+ * `SHA-256(code)`; the tree's leaf node is `SHA-256(0x00 || leafHash)` and an
+ * inner node is `SHA-256(0x01 || low || high)`, so nothing a proof publishes
+ * can be presented as a claim. Every pair is sorted **byte-wise** before
+ * hashing — compare the bytes, not the hex strings as text — so a proof is an
+ * unordered list of siblings; and an odd level is closed by hashing its last
+ * node with itself, which keeps every proof `ceil(log2(leaves))` long.
  *
  * The same rule is written out in the contracts repo's `docs/claim-codes.md`.
  * Everything here runs in the browser; nothing is sent anywhere.
@@ -42,27 +44,41 @@ function lowerFirst(a: Uint8Array, b: Uint8Array): [Uint8Array, Uint8Array] {
   return a.length <= b.length ? [a, b] : [b, a];
 }
 
+const LEAF_TAG = Uint8Array.of(0);
+const NODE_TAG = Uint8Array.of(1);
+
+/** The tree's leaf node for one attendee's leaf hash, `SHA-256(code)`. */
+export async function merkleLeaf(leafHash: Uint8Array): Promise<Uint8Array<ArrayBuffer>> {
+  return sha256Bytes([LEAF_TAG, leafHash]);
+}
+
 /** One tree step: the sorted pair hashed together. */
 export async function merklePair(
   a: Uint8Array,
   b: Uint8Array,
 ): Promise<Uint8Array<ArrayBuffer>> {
   const [low, high] = lowerFirst(a, b);
-  return sha256Bytes([low, high]);
+  return sha256Bytes([NODE_TAG, low, high]);
 }
 
 /**
- * Builds the tree over `leaves` (at least one) and returns its root and every
- * leaf's proof. A one-leaf tree has the leaf as its root and an empty proof.
+ * Builds the tree over `leafHashes` (at least one) and returns its root and
+ * every leaf's proof. A one-leaf tree has its leaf node as the root and an
+ * empty proof.
  */
 export async function buildMerkleTree(
-  leaves: readonly Uint8Array<ArrayBuffer>[],
+  leafHashes: readonly Uint8Array<ArrayBuffer>[],
 ): Promise<MerkleTree> {
-  if (leaves.length === 0) {
+  if (leafHashes.length === 0) {
     throw new Error('a Merkle tree needs at least one leaf');
   }
 
-  const levels: Uint8Array<ArrayBuffer>[][] = [[...leaves]];
+  const leaves: Uint8Array<ArrayBuffer>[] = [];
+  for (const leafHash of leafHashes) {
+    leaves.push(await merkleLeaf(leafHash));
+  }
+
+  const levels: Uint8Array<ArrayBuffer>[][] = [leaves];
   while (levels[levels.length - 1].length > 1) {
     const current = levels[levels.length - 1];
     const next: Uint8Array<ArrayBuffer>[] = [];
